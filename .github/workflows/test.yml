@@ -5,6 +5,8 @@ on:
     branches: [main]
     # Skip the default-but-noisy extra triggers; run when a PR is opened, updated or taken out of draft.
     types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "**/*.dart"
 
 # One run per PR: a new push cancels the in-flight run for the same PR.
 concurrency:
