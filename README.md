@@ -6,7 +6,7 @@ One-thumb, portrait golf tower-defense. A virus has overrun the golf course with
 
 ## Status
 
-Playable MVP of the [feature spec](https://claude.ai/code/artifact/f2b2c67e-0ef5-49d5-abc2-055c1d0f03cb) (section 12 scope). Shapes stand in for art and text for the commentator's voice.
+Playable MVP of the [feature spec](https://claude.ai/code/artifact/f2b2c67e-0ef5-49d5-abc2-055c1d0f03cb) (section 12 scope). Enemies and bosses are animated low-poly sprites from the [character designs](https://claude.ai/code/artifact/e1f975bd-c9dc-4027-b6ca-c2f699991e12); shapes still stand in for the golfer and towers, and text for the commentator's voice.
 
 **Story Mode** (spec section 6a, MVP: Suburban Muni holes 1-9)
 
@@ -40,6 +40,7 @@ Playable MVP of the [feature spec](https://claude.ai/code/artifact/f2b2c67e-0ef5
 | `lib/meta/` | Profile (settings, bestiary, arcade records) and its persistence (`shared_preferences`) |
 | `lib/ui/` | Main menu, Bestiary, Settings |
 | `assets/courses/` | Story Mode content as JSON: shared `rules.json`, `enemies.json`, `bosses.json`, `towers.json`, `perks.json`, `caddies.json`, `club_families.json`, plus `<courseId>/clubs.json` and `holes.json` |
+| `lib/story/game/sprites.dart`, `sprite_data.dart`, `enemy_painter.dart` | Enemy sprites: polygon data from the design (front and side poses), part animation (feet, wings, heads, tails, jaws, tools), and the per-ability poses and effects |
 | `lib/story/` | The game: content parsing, Story save and store, progression rules (`progression.dart`), arcade setups (`arcade.dart`), Driving Range lessons, round sim and flow field (`sim/`), Flame renderer (`game/`), screens (`ui/`) |
 
 All content is JSON: add a hole to `assets/courses/<courseId>/holes.json` and it becomes playable in Story and the arcade modes.
