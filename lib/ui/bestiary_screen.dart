@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../meta/profile_store.dart';
+import '../story/game/character_portrait.dart';
 import '../story/story_store.dart';
 
 /// Bestiary (spec 7): every animal and boss, what it does, and kills toward completion.
@@ -35,7 +36,7 @@ class BestiaryScreen extends StatelessWidget {
           for (final e in entries)
             Card(
               child: ListTile(
-                leading: CircleAvatar(backgroundColor: Color(e.$3)),
+                leading: CharacterPortrait(id: e.$1, color: Color(e.$3)),
                 title: Text(e.$2),
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

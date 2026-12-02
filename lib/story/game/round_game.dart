@@ -11,6 +11,7 @@ import '../content.dart';
 import '../sim/fx.dart';
 import '../sim/layout.dart';
 import '../sim/round_sim.dart';
+import 'enemy_painter.dart';
 
 /// Flame layer for a Story round: runs the [RoundSim] and draws the 390 x 844
 /// logical canvas. Flutter widgets around it handle HUD, club bar and input.
@@ -35,6 +36,7 @@ class RoundGame extends FlameGame {
   double _hudAccumulator = 0;
   RoundPhase _lastPhase = RoundPhase.prep;
   double _t = 0;
+  final EnemyPainter _enemies = EnemyPainter();
 
   @override
   Color backgroundColor() => const Color(0xFF14301A);
@@ -44,6 +46,7 @@ class RoundGame extends FlameGame {
     super.update(dt);
     _t += dt;
     if (!frozen) sim.update(dt);
+    _enemies.update(sim, frozen ? 0 : dt);
     _hudAccumulator += dt;
     if (_hudAccumulator > 0.1 || sim.phase != _lastPhase) {
       _hudAccumulator = 0;
@@ -145,21 +148,92 @@ class RoundGame extends FlameGame {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1
       ..color = const Color(0x66FFFFFF);
+    // The Grizzly sets bear traps; anything else that blocks a plot tunnels under it.
+    final traps = sim.enemies.any((e) => e.alive && e.bossSpec?.id == 'grizzly_greenskeeper');
     for (var c = 0; c < StoryLayout.plotCols; c++) {
       for (var r = 0; r < StoryLayout.plotRows; r++) {
         if (!sim.isPlotOpen(c, r)) continue;
         final rect = _r(StoryLayout.plot(c, r)).deflate(2);
         final rr = RRect.fromRectAndRadius(rect, const Radius.circular(6));
-        if ((sim.disabledPlots[(c, r)] ?? 0) > 0) canvas.drawRRect(rr, Paint()..color = const Color(0xCC6D4C41));
+        if ((sim.disabledPlots[(c, r)] ?? 0) > 0) _drawBlockedPlot(canvas, rect, rr, traps);
         if (selectedPlot == (c, r)) canvas.drawRRect(rr, Paint()..color = const Color(0x55FFFFFF));
         canvas.drawRRect(rr, line);
       }
     }
   }
 
+  /// A blocked plot: a dirt mound from a tunnel, or a bear trap.
+  void _drawBlockedPlot(Canvas canvas, Rect rect, RRect rr, bool trap) {
+    const ink = Color(0xFF10151F);
+    final outline = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeJoin = StrokeJoin.round
+      ..color = ink;
+    final c = rect.center;
+    if (trap) {
+      canvas.drawRRect(rr, Paint()..color = const Color(0x66E5283C));
+      final jaw = Rect.fromCenter(center: c, width: rect.width * 0.7, height: rect.height * 0.5);
+      canvas.drawOval(jaw, Paint()..color = const Color(0xFF90A4AE));
+      canvas.drawOval(jaw, outline);
+      canvas.drawOval(
+        jaw.deflate(3),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = const Color(0xFFE5283C),
+      );
+      final teeth = Path();
+      const n = 5;
+      for (var i = 0; i < n; i++) {
+        final x = jaw.left + 4 + i * (jaw.width - 8) / (n - 1);
+        teeth
+          ..moveTo(x - 2.5, c.dy)
+          ..lineTo(x, c.dy - 6)
+          ..lineTo(x + 2.5, c.dy)
+          ..close()
+          ..moveTo(x - 2.5, c.dy)
+          ..lineTo(x, c.dy + 6)
+          ..lineTo(x + 2.5, c.dy)
+          ..close();
+      }
+      canvas.drawPath(teeth, Paint()..color = const Color(0xFFFFFFFF));
+      canvas.drawPath(teeth, outline..strokeWidth = 0.8);
+    } else {
+      canvas.drawRRect(rr, Paint()..color = const Color(0xCC6D4C41));
+      final mound = Path()
+        ..moveTo(rect.left + 4, rect.bottom - 5)
+        ..lineTo(c.dx - 8, c.dy - 4)
+        ..lineTo(c.dx + 2, c.dy - 9)
+        ..lineTo(c.dx + 10, c.dy - 2)
+        ..lineTo(rect.right - 4, rect.bottom - 5)
+        ..close();
+      canvas.drawPath(mound, Paint()..color = const Color(0xFF7A4A22));
+      canvas.drawPath(mound, outline);
+      canvas.drawCircle(Offset(c.dx + 1, c.dy + 2), 4, Paint()..color = const Color(0xFF2A1A14));
+    }
+  }
+
   void _drawGas(Canvas canvas) {
+    // Low-poly purple stink clouds, drifting a little.
     for (final g in sim.gas) {
-      canvas.drawCircle(_o(g.pos), g.radius, Paint()..color = Color.fromRGBO(156, 204, 101, 0.35 * math.min(1, g.time)));
+      final a = math.min(1.0, g.time);
+      final rnd = math.Random(g.pos.hashCode);
+      for (var i = 0; i < 6; i++) {
+        final ang = i / 6 * math.pi * 2 + rnd.nextDouble();
+        final d = g.radius * (0.25 + 0.4 * rnd.nextDouble());
+        final pr = g.radius * (0.35 + 0.15 * rnd.nextDouble());
+        final cx = g.pos.x + math.cos(ang + _t * 0.3) * d;
+        final cy = g.pos.y + math.sin(ang + _t * 0.3) * d * 0.7;
+        final hex = Path();
+        for (var k = 0; k < 6; k++) {
+          final ka = k / 6 * math.pi * 2 + i;
+          final px = cx + math.cos(ka) * pr, py = cy + math.sin(ka) * pr * 0.75;
+          k == 0 ? hex.moveTo(px, py) : hex.lineTo(px, py);
+        }
+        hex.close();
+        canvas.drawPath(hex, Paint()..color = (i.isEven ? const Color(0xFFB57EDC) : const Color(0xFF9C6BD0)).withValues(alpha: 0.32 * a));
+      }
     }
   }
 
@@ -201,7 +275,7 @@ class RoundGame extends FlameGame {
       for (var i = 0; i < t.level; i++) {
         canvas.drawCircle(Offset(t.pos.x - r + 4 + i * 7, t.pos.y + r - 4), 2.4, Paint()..color = const Color(0xFFFFFFFF));
       }
-      if (!t.active) _label(canvas, t.stun > 0 ? 'zz' : '✕', t.pos - const V2(0, r + 8), 11, const Color(0xFFFFFFFF));
+      if (!t.active && !t.destroyed) EnemyPainter.towerDazed(canvas, _o(t.pos - const V2(0, r + 6)), _t);
       if (t.hp < t.maxHp) _bar(canvas, t.pos + const V2(0, r + 3), r * 2, t.hp / t.maxHp, const Color(0xFF64DD17));
     }
   }
@@ -209,8 +283,10 @@ class RoundGame extends FlameGame {
   // ------------------------------------------------------------------ enemies
 
   void _drawEnemies(Canvas canvas) {
+    _enemies.paint(canvas, sim);
+    // Practice targets have no character art: plain shapes.
     for (final e in sim.enemies) {
-      if (!e.alive) continue;
+      if (!e.alive || EnemyPainter.hasSprite(e)) continue;
       var color = Color(e.spec.color);
       if (e.wetTimer > 0) color = Color.lerp(color, const Color(0xFF4FC3F7), 0.35)!;
       if (e.hitFlash > 0) color = const Color(0xFFFFFFFF);
@@ -457,7 +533,7 @@ class RoundGame extends FlameGame {
         case FxKind.gib:
           _gibs(canvas, f, p);
         case FxKind.explosion:
-          canvas.drawCircle(_o(f.points.first), f.radius * (0.4 + 0.6 * p), Paint()..color = color.withValues(alpha: 0.6 * (1 - p)));
+          _starburst(canvas, _o(f.points.first), f.radius * (0.4 + 0.6 * p), color, 1 - p);
         case FxKind.splash:
         case FxKind.honk:
         case FxKind.sweet:
@@ -518,6 +594,24 @@ class RoundGame extends FlameGame {
         Paint()..color = c.withValues(alpha: 1 - p),
       );
     }
+  }
+
+  /// A spiky low-poly blast: outer color, yellow core.
+  void _starburst(Canvas canvas, Offset c, double r, Color color, double alpha) {
+    Path spikes(double outer, double inner) {
+      final path = Path();
+      const n = 10;
+      for (var i = 0; i < n * 2; i++) {
+        final a = i / (n * 2) * math.pi * 2 + _t * 0.5;
+        final rr = i.isEven ? outer : inner;
+        final x = c.dx + math.cos(a) * rr, y = c.dy + math.sin(a) * rr;
+        i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+      }
+      return path..close();
+    }
+
+    canvas.drawPath(spikes(r, r * 0.6), Paint()..color = color.withValues(alpha: 0.85 * alpha));
+    canvas.drawPath(spikes(r * 0.6, r * 0.35), Paint()..color = const Color(0xFFFFEB3B).withValues(alpha: alpha));
   }
 
   // ------------------------------------------------------------------ helpers
