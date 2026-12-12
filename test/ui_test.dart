@@ -17,6 +17,7 @@ void main() {
   testWidgets('home screen lists Story, the arcade modes and the range', (tester) async {
     await tester.binding.setSurfaceSize(const Size(400, 1500));
     await tester.pumpWidget(ForeApp(store: ProfileStore(Profile()), story: story()));
+    await tester.pump();
     expect(find.text('Story'), findsOneWidget);
     expect(find.text('Quick Round'), findsNothing);
     expect(find.text('Full Round'), findsNothing);
@@ -28,7 +29,7 @@ void main() {
 
   testWidgets('settings toggles persist into the profile', (tester) async {
     await tester.binding.setSurfaceSize(const Size(400, 1500));
-    final store = ProfileStore(Profile(tutorialSeen: ['welcome']));
+    final store = ProfileStore(Profile(tutorialSeen: ['welcome', 'range']));
     await tester.pumpWidget(ForeApp(store: store, story: story()));
     await tester.ensureVisible(find.text('Settings'));
     await tester.tap(find.text('Settings'));
@@ -58,8 +59,9 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(400, 800));
     final store = ProfileStore(Profile(tutorialSeen: ['welcome']));
     await tester.pumpWidget(ForeApp(store: store, story: story()));
-    await tester.dragUntilVisible(find.text('Driving Range'), find.byType(ListView), const Offset(0, -200));
-    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(find.text('Driving Range'), find.byType(ListView).first, const Offset(0, -200));
+    // The unseen range card's BorderEmphasis pulses forever, so pump fixed frames.
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Driving Range'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -92,9 +94,10 @@ void main() {
   testWidgets('the bestiary describes every animal before you meet it', (tester) async {
     await tester.binding.setSurfaceSize(const Size(400, 1500));
     await tester.pumpWidget(ForeApp(store: ProfileStore(Profile(tutorialSeen: ['welcome'])), story: story()));
-    await tester.ensureVisible(find.text('Bestiary'));
     await tester.tap(find.text('Bestiary'));
-    await tester.pumpAndSettle();
+    // The home tab's pulsing BorderEmphasis never settles, so pump fixed frames.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Goose'), findsOneWidget);
     expect(find.textContaining('stunning towers within 80'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Goose King'), 300);

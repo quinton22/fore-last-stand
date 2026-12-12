@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'meta/profile_store.dart';
 import 'story/story_store.dart';
-import 'ui/home_screen.dart';
+import 'ui/main_tab_nav.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,7 +25,7 @@ class ForeApp extends StatelessWidget {
       title: 'Fore! Last Stand',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: Colors.green, useMaterial3: true),
-      home: HomeScreen(store: store, story: story),
+      home: MainTabNav(store: store, story: story),
     );
   }
 }

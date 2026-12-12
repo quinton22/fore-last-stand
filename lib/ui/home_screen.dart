@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'common/border_emphasis.dart';
+
 import '../meta/profile_store.dart';
 import '../story/arcade.dart';
 import '../story/progression.dart' as story_rules;
@@ -8,7 +10,6 @@ import '../story/story_store.dart';
 import '../story/ui/course_select_screen.dart';
 import '../story/ui/round_screen.dart';
 import '../story/ui/story_nav.dart';
-import 'bestiary_screen.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -35,6 +36,21 @@ class HomeScreen extends StatelessWidget {
       builder: (context, _) {
         final p = store.profile;
         final today = dailySeed(DateTime.now());
+        final rangeTile = ListTile(
+          leading: const Icon(Icons.golf_course, color: Colors.white),
+          title: const Text(
+            'Driving Range',
+            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+          ),
+          subtitle: Text(
+            p.tutorialSeen.contains('range')
+                ? 'Practice clubs, towers and perks on targets.'
+                : 'Start here: a hands-on tutorial, then free practice.',
+            style: const TextStyle(color: Colors.white70),
+          ),
+          trailing: const Icon(Icons.play_arrow, color: Colors.white),
+          onTap: () => _range(context),
+        );
         return Scaffold(
           backgroundColor: storyGreen,
           body: SafeArea(
@@ -85,34 +101,22 @@ class HomeScreen extends StatelessWidget {
                 ),
                 Card(
                   color: const Color(0xFF33691E),
-                  child: ListTile(
-                    leading: const Icon(Icons.golf_course, color: Colors.white),
-                    title: const Text(
-                      'Driving Range',
-                      style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-                    ),
-                    subtitle: Text(
-                      p.tutorialSeen.contains('range')
-                          ? 'Practice clubs, towers and perks on targets.'
-                          : 'Start here: a hands-on tutorial, then free practice.',
-                      style: const TextStyle(color: Colors.white70),
-                    ),
-                    trailing: const Icon(Icons.play_arrow, color: Colors.white),
-                    onTap: () => _range(context),
-                  ),
+                  child: p.tutorialSeen.contains('range')
+                      ? rangeTile
+                      : BorderEmphasis(
+                          borderRadius: 8.0,
+                          color1: Colors.lightGreenAccent,
+                          color2: Colors.green,
+                          duration: Durations.long3,
+                          child: rangeTile,
+                        ),
                 ),
-                if (!p.tutorialSeen.contains('welcome')) _welcome(context),
                 const SizedBox(height: 12),
                 Wrap(
                   alignment: WrapAlignment.center,
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    _NavButton(
-                      icon: Icons.menu_book,
-                      label: 'Bestiary',
-                      onTap: () => _open(context, BestiaryScreen(store: store, story: story)),
-                    ),
                     _NavButton(
                       icon: Icons.settings,
                       label: 'Settings',
@@ -148,44 +152,6 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
-
-  Widget _welcome(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text('Welcome to Fore! Last Stand', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              ),
-              IconButton(tooltip: 'Dismiss', onPressed: () => store.update((p) => p.tutorialSeen.add('welcome')), icon: const Icon(Icons.close)),
-            ],
-          ),
-          const Text(
-            'The course is overrun with zombie animals and you are the last one standing. Two places to learn the ropes:\n\n'
-            '⛳ Driving Range: a guided tutorial on swinging, clubs, towers and perks, then free practice on targets.\n\n'
-            '📖 Bestiary: what every animal does and what counters it.',
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: [
-              FilledButton(onPressed: () => _range(context), child: const Text('Open Driving Range')),
-              OutlinedButton(
-                onPressed: () {
-                  store.update((p) => p.tutorialSeen.add('welcome'));
-                  _open(context, BestiaryScreen(store: store, story: story));
-                },
-                child: const Text('Read animal guide'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
 }
 
 class _NavButton extends StatelessWidget {
