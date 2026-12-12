@@ -2,7 +2,6 @@ name: test
 
 on:
   pull_request:
-    branches: [main]
     # Skip the default-but-noisy extra triggers; run when a PR is opened, updated or taken out of draft.
     types: [opened, synchronize, reopened, ready_for_review]
 

@@ -1,41 +1,58 @@
-import 'package:fore_last_stand/meta/progression.dart';
-import 'package:fore_last_stand/ui/run_screen.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:fore_last_stand/ui/home_screen.dart';
-import 'package:fore_last_stand/meta/profile_store.dart';
-import 'package:fore_last_stand/ui/bag_screen.dart';
-import 'package:fore_last_stand/ui/caddies_screen.dart';
-import 'package:fore_last_stand/ui/clubhouse_screen.dart';
-import 'package:fore_last_stand/ui/bestiary_screen.dart';
-import 'package:fore_last_stand/ui/settings_screen.dart';
 
+import '../meta/profile_store.dart';
+import '../story/arcade.dart';
+import '../story/story_store.dart';
+import '../story/ui/round_screen.dart';
+import '../story/ui/story_bag_screen.dart';
+import '../story/ui/story_caddies_screen.dart';
+import '../story/ui/story_clubhouse_screen.dart';
+import '../story/ui/story_nav.dart';
+import '../story/sim/round_sim.dart';
+import 'bestiary_screen.dart';
+import 'home_screen.dart';
+
+/// Bottom-tab shell: Bag, Clubhouse, Play (home), Caddies, Bestiary.
 class MainTabNav extends StatefulWidget {
-  const new({super.key, required this.store});
+  const MainTabNav({super.key, required this.store, required this.story});
 
   final ProfileStore store;
+  final StoryStore story;
 
   @override
   State<MainTabNav> createState() => _MainTabNavState();
 }
 
 class _MainTabNavState extends State<MainTabNav> {
-  int _currentIndex = 2; // start on home_screen
+  static const _green = Color(0xFF33691E);
+  static const _bestiaryTab = 4;
 
-  void _goToTab(int index) {
-    setState(() {
-      _currentIndex = index;
-    });
-  }
+  int _currentIndex = 2; // start on the home screen
+
+  StoryDeps get _deps => StoryDeps(profile: widget.store, story: widget.story);
+
+  void _goToTab(int index) => setState(() => _currentIndex = index);
 
   void _welcomeTutorialSeen() {
     widget.store.update((p) {
-      if (!p.tutorialSeen.contains('welcome')) {
-        p.tutorialSeen.add('welcome');
-      }
+      if (!p.tutorialSeen.contains('welcome')) p.tutorialSeen.add('welcome');
     });
   }
 
-  Widget _buildTutorialCard(ProfileStore store) {
+  void _openRange() {
+    _welcomeTutorialSeen();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RoundScreen(
+          deps: _deps,
+          mode: RoundMode.range,
+          seed: DateTime.now().microsecondsSinceEpoch & 0x7fffffff,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTutorialCard(BuildContext dialogContext) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,7 +69,7 @@ class _MainTabNavState extends State<MainTabNav> {
               tooltip: 'Dismiss',
               onPressed: () {
                 _welcomeTutorialSeen();
-                Navigator.of(context).pop();
+                Navigator.of(dialogContext).pop();
               },
               icon: const Icon(Icons.close),
             ),
@@ -60,8 +77,8 @@ class _MainTabNavState extends State<MainTabNav> {
         ),
         const Text(
           'The course is overrun with zombie animals and you are the last one standing. Two places to learn the ropes:\n\n'
-          '⛳ Driving Range: a guided tutorial on swinging, clubs, towers and Mulligan cards, then free practice on targets.\n\n'
-          '📖 Bestiary: what every animal does and which clubs and towers counter it.',
+          '⛳ Driving Range: a guided tutorial on swinging, clubs, towers and perks, then free practice on targets.\n\n'
+          '📖 Bestiary: what every animal does and what counters it.',
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -69,26 +86,16 @@ class _MainTabNavState extends State<MainTabNav> {
           children: [
             FilledButton(
               onPressed: () {
-                widget.store.update((p) {
-                  if (!p.tutorialSeen.contains('welcome')) {
-                    p.tutorialSeen.add('welcome');
-                  }
-                });
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => RunScreen(
-                      store: widget.store,
-                      config: rangeConfigFor(widget.store.profile),
-                    ),
-                  ),
-                );
+                Navigator.of(dialogContext).pop();
+                _openRange();
               },
               child: const Text('Open Driving Range'),
             ),
             OutlinedButton(
               onPressed: () {
                 _welcomeTutorialSeen();
-                _goToTab(4);
+                Navigator.of(dialogContext).pop();
+                _goToTab(_bestiaryTab);
               },
               child: const Text('Read animal guide'),
             ),
@@ -98,133 +105,49 @@ class _MainTabNavState extends State<MainTabNav> {
     );
   }
 
-  void _showTutorialCardIfNeeded() {
-    final store = widget.store;
-    final p = store.profile;
-    if (!p.tutorialSeen.contains('welcome')) {
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.store.profile.tutorialSeen.contains('welcome')) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
         showDialog(
           context: context,
           barrierDismissible: false,
-          builder: (_) => AlertDialog(content: _buildTutorialCard(store)),
+          builder: (c) => AlertDialog(content: _buildTutorialCard(c)),
         );
       });
     }
   }
 
   @override
-  void initState() {
-    super.initState();
-
-    _showTutorialCardIfNeeded();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final courseId = arcadeCourse(widget.story);
     return Scaffold(
-      appBar: AppBar(
-        title: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 16.0,
-            children: [
-              Text(
-                '🪙 ${widget.store.profile.coins}',
-                style: const TextStyle(fontSize: 16),
-              ),
-              Text(
-                '🎟 ${widget.store.profile.clubTokens} tokens',
-                style: const TextStyle(fontSize: 16),
-              ),
-              Text(
-                '⭐ ${widget.store.profile.xp} XP',
-                style: const TextStyle(fontSize: 16),
-              ),
-            ],
-          ),
-        ),
-
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => SettingsScreen(store: widget.store),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          BagScreen(store: widget.store),
-
-          ClubhouseScreen(store: widget.store),
-
-          HomeScreen(store: widget.store),
-
-          CaddiesScreen(store: widget.store),
-
-          BestiaryScreen(store: widget.store),
+          StoryBagScreen(deps: _deps, courseId: courseId),
+          StoryClubhouseScreen(deps: _deps, courseId: courseId),
+          HomeScreen(store: widget.store, story: widget.story),
+          StoryCaddiesScreen(deps: _deps),
+          BestiaryScreen(store: widget.store, story: widget.story),
         ],
       ),
-      bottomNavigationBar: ListenableBuilder(
-        listenable: widget.store,
-        builder: (context, _) {
-          final p = widget.store.profile;
-          return BottomNavigationBar(
-            backgroundColor: const Color(0xFF33691E),
-            currentIndex: _currentIndex,
-            onTap: (index) {
-              if (index == 0 && !p.bagUnlocked) return;
-              if (index == 1 && !p.clubhouseUnlocked) return;
-              _goToTab(index);
-            },
-            items: [
-              BottomNavigationBarItem(
-                icon: p.bagUnlocked
-                    ? const Icon(Icons.sports_golf)
-                    : const Icon(Icons.lock),
-                label: 'The Bag',
-                backgroundColor: const Color(0xFF33691E),
-                tooltip: p.bagUnlocked ? null : 'Unlocked after 3 rounds',
-              ),
-              BottomNavigationBarItem(
-                icon: p.clubhouseUnlocked
-                    ? const Icon(Icons.house)
-                    : const Icon(Icons.lock),
-                label: 'Clubhouse',
-                backgroundColor: const Color(0xFF33691E),
-                tooltip: p.clubhouseUnlocked ? null : 'Unlocked after 2 rounds',
-              ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.golf_course),
-                label: 'Play',
-                backgroundColor: Color(0xFF33691E),
-              ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.person),
-                label: 'Caddies',
-                backgroundColor: Color(0xFF33691E),
-              ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.menu_book),
-                label: 'Bestiary',
-                backgroundColor: Color(0xFF33691E),
-              ),
-              // BottomNavigationBarItem(
-              //   icon: Icon(Icons.settings),
-              //   label: 'Settings',
-              //   backgroundColor: Color(0xFF33691E),
-              // ),
-            ],
-          );
-        },
+      bottomNavigationBar: BottomNavigationBar(
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: _green,
+        selectedItemColor: Colors.lightGreenAccent,
+        unselectedItemColor: Colors.white70,
+        currentIndex: _currentIndex,
+        onTap: _goToTab,
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.sports_golf), label: 'The Bag'),
+          BottomNavigationBarItem(icon: Icon(Icons.house), label: 'Clubhouse'),
+          BottomNavigationBarItem(icon: Icon(Icons.golf_course), label: 'Play'),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Caddies'),
+          BottomNavigationBarItem(icon: Icon(Icons.menu_book), label: 'Bestiary'),
+        ],
       ),
     );
   }
